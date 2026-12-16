@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DRAG 201M - Sơ Đồ Giải Đua Xe Tốc Độ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Chakra Petch & Orbitron -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --race-red: #ef4444;
+            --race-amber: #f59e0b;
+            --race-green: #10b981;
+            --asphalt-dark: #0a0d12;
+        }
+
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: var(--asphalt-dark);
+            color: #f3f4f6;
+            overflow-x: hidden;
+            /* Nền đường đua tối & vân carbon */
+            background-image: 
+                radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.14) 0%, transparent 55%),
+                linear-gradient(45deg, #0e1218 25%, transparent 25%), 
+                linear-gradient(-45deg, #0e1218 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #0e1218 75%), 
+                linear-gradient(-45deg, transparent 75%, #0e1218 75%);
+            background-size: 100% 100%, 14px 14px, 14px 14px, 14px 14px, 14px 14px;
+            background-position: 0 0, 0 0, 0 7px, 7px -7px, -7px 0;
+        }
+
+        .font-racing {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Dải cờ caro */
+        .checkered-bar {
+            height: 8px;
+            background-image: 
+                linear-gradient(45deg, #ffffff 25%, transparent 25%), 
+                linear-gradient(-45deg, #ffffff 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #ffffff 75%), 
+                linear-gradient(-45deg, transparent 75%, #ffffff 75%);
+            background-size: 10px 10px;
+            background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+            background-color: #111827;
+            opacity: 0.85;
+        }
+
+        .racing-skew { transform: skewX(-12deg); }
+        .racing-unskew { transform: skewX(12deg); }
+
+        /* Thanh cuộn ngang mượt mà */
+        .bracket-scroll::-webkit-scrollbar {
+            height: 10px;
+        }
+        .bracket-scroll::-webkit-scrollbar-track {
+            background: #0f131a;
+            border-radius: 6px;
+        }
+        .bracket-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 6px;
+            border: 2px solid #0f131a;
+        }
+        .bracket-scroll::-webkit-scrollbar-thumb:hover {
+            background: var(--race-red);
+        }
+
+        /* =========================================================
+           CẤU TRÚC CÂY SƠ ĐỒ NHÁNH ĐẤU (KIỂU BẢNG ĐẤU CHUYÊN NGHIỆP)
+           ========================================================= */
+        .bracket-stage {
+            position: relative;
+            display: inline-flex;
+            flex-direction: column;
+            min-width: 100%;
+            padding: 1.5rem 2rem 2.5rem 2rem;
+        }
+
+        /* Lớp SVG vẽ đường nối dính khít tuyệt đối giữa các thẻ trận đấu */
+        #bracketSvgOverlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .connector-line {
+            fill: none;
+            stroke: #475569;
+            stroke-width: 2.2;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+            transition: stroke 0.3s ease, stroke-width 0.3s ease;
+        }
+
+        .connector-line.active-path {
+            stroke: #10b981;
+            stroke-width: 2.6;
+            filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.45));
+        }
+
+        /* Hàng tiêu đề các vòng đấu */
+        .bracket-headers-row {
+            display: flex;
+            flex-direction: row;
+            gap: 3.75rem; /* Khớp chính xác với gap của cột trận đấu */
+            margin-bottom: 1.25rem;
+            z-index: 2;
+        }
+
+        .round-header-box {
+            width: 220px;
+            flex-shrink: 0;
+        }
+
+        /* Lưới các cột vòng đấu */
+        .bracket-columns-row {
+            display: flex;
+            flex-direction: row;
+            align-items: stretch;
+            gap: 3.75rem; /* Khoảng cách dành cho đường nối vuông góc */
+            position: relative;
+            z-index: 2;
+        }
+
+        .bracket-col {
+            width: 220px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-around;
+        }
+
+        .match-slot-container {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            flex-grow: 1;
+            padding: 0.45rem 0;
+            position: relative;
+        }
+
+        /* Thẻ cặp đấu tinh gọn giống Hình 2 */
+        .compact-match-card {
+            width: 220px;
+            background: linear-gradient(180deg, #1e2532 0%, #151a24 100%);
+            border: 1.5px solid #334155;
+            border-radius: 0.6rem;
+            overflow: hidden;
+            box-shadow: 0 8px 18px -4px rgba(0, 0, 0, 0.75);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+            position: relative;
+            z-index: 3;
+        }
+
+        .compact-match-card.ready-to-race {
+            border-color: rgba(239, 68, 68, 0.75);
+            box-shadow: 0 0 16px rgba(239, 68, 68, 0.22);
+        }
+
+        .compact-match-card.final-match-card {
+            border-color: rgba(245, 158, 11, 0.8);
+            box-shadow: 0 0 22px rgba(245, 158, 11, 0.22);
+        }
+
+        /* Dòng từng tay đua trong thẻ cặp đấu */
+        .racer-row {
+            height: 38px;
+            padding: 0 0.65rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            font-size: 0.85rem;
+            transition: background-color 0.18s ease, color 0.18s ease;
+            user-select: none;
+        }
+
+        .racer-row.can-pick {
+            cursor: pointer;
+        }
+
+        .racer-row.can-pick:hover {
+            background-color: rgba(239, 68, 68, 0.24);
+        }
+
+        .racer-row.is-winner {
+            background: linear-gradient(90deg, rgba(16, 185, 129, 0.28) 0%, rgba(16, 185, 129, 0.08) 100%);
+            color: #ffffff;
+            font-weight: 700;
+        }
+
+        .racer-row.is-loser {
+            opacity: 0.4;
+            text-decoration: line-through;
+            background-color: rgba(0, 0, 0, 0.3);
+        }
+
+        /* Hiệu ứng đèn xuất phát & cúp vàng */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.55; transform: scale(0.94); }
+        }
+        .light-pulse { animation: pulseGlow 1.4s infinite; }
+
+        @keyframes cupHover {
+            0%, 100% { transform: translateY(0px) scale(1); }
+            50% { transform: translateY(-6px) scale(1.03); }
+        }
+        .cup-float { animation: cupHover 2.6s ease-in-out infinite; }
+
+        /* Ẩn mũi tên input number */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Dải cờ caro trên cùng -->
+    <div class="checkered-bar w-full"></div>
+
+    <!-- HEADER: THANH ĐIỀU KHIỂN TRƯỜNG ĐUA -->
+    <header class="bg-gradient-to-r from-gray-950 via-[#121722] to-gray-950 border-b border-red-600/40 sticky top-0 z-30 shadow-2xl">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo & Đèn Christmas Tree -->
+            <div class="flex items-center gap-3">
+                <div class="bg-black border border-gray-700 rounded-lg p-1.5 flex flex-col gap-1 shadow-inner" title="Đèn xuất phát Drag 201m">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] light-pulse"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] light-pulse" style="animation-delay: 0.3s"></span>
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_10px_#10b981]"></span>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-racing text-2xl sm:text-3xl font-black tracking-wider italic text-white">
+                            DRAG <span class="text-red-500 drop-shadow-[0_0_10px_rgba(239,68,68,0.8)]">201M</span>
+                        </h1>
+                        <span class="bg-red-600 text-white text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded uppercase tracking-widest racing-skew">
+                            <span class="inline-block racing-unskew">RACING</span>
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-gray-400 tracking-wider uppercase">Hệ Thống Chia Bảng Đua Xe Tốc Độ</p>
+                </div>
+            </div>
+
+            <!-- Các nút điều khiển -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btnToggleSound" onclick="toggleSound()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-800/90 hover:bg-gray-700 border border-gray-700 text-xs sm:text-sm font-semibold text-gray-200 transition cursor-pointer">
+                    <i id="soundIcon" class="fa-solid fa-volume-high text-amber-400"></i>
+                    <span class="hidden sm:inline" id="soundText">Âm thanh: BẬT</span>
+                </button>
+
+                <button id="btnBackToSetup" onclick="confirmResetToSetup()" class="hidden flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gray-800/90 hover:bg-amber-600/20 hover:border-amber-500 border border-gray-700 text-xs sm:text-sm font-semibold text-amber-400 transition cursor-pointer">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                    <span>Sửa DS / Chia Lại</span>
+                </button>
+
+                <button onclick="confirmNewTournament()" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-lg shadow-red-600/30 transition cursor-pointer">
+                    <i class="fa-solid fa-flag-checkered"></i>
+                    <span>Giải Mới</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- THÔNG BÁO HỆ THỐNG -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 py-6">
+
+        <!-- =========================================================
+             TRANG ĐẦU (SETUP SCREEN): GỌN GÀNG, TRỰC DIỆN
+             ========================================================= -->
+        <section id="setupSection" class="max-w-3xl mx-auto">
+            <div class="bg-[#141923] border border-gray-800 rounded-2xl shadow-2xl overflow-hidden">
+                <!-- Banner đầu khung -->
+                <div class="bg-gradient-to-r from-red-600/25 via-gray-900 to-gray-900 border-b border-gray-800 p-5 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/40 flex items-center justify-center text-red-500 text-lg">
+                            <i class="fa-solid fa-motorcycle"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg sm:text-xl font-bold text-white uppercase tracking-wide">
+                                Đăng Ký Danh Sách Tay Đua
+                            </h2>
+                            <p class="text-xs text-gray-400">Nhập số lượng xe tham gia và điền tên các tay đua bên dưới</p>
+                        </div>
+                    </div>
+                    <span class="hidden sm:inline-block font-racing text-sm font-bold text-amber-400 bg-gray-950 px-3 py-1.5 rounded-lg border border-gray-800">
+                        201M DRAG
+                    </span>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-6">
+                    <!-- Bước 1: Chỉ giữ ô nhập số lượng xe gọn gàng -->
+                    <div class="flex flex-wrap items-center justify-between gap-4 bg-gray-900/75 border border-gray-800 rounded-xl p-4">
+                        <label for="racerCountInput" class="text-sm sm:text-base font-bold text-gray-200 uppercase tracking-wide flex items-center gap-2">
+                            <i class="fa-solid fa-hashtag text-red-500"></i>
+                            <span>Số lượng xe tham gia:</span>
+                        </label>
+                        
+                        <div class="flex items-center bg-gray-950 border border-gray-700 rounded-xl overflow-hidden shadow-inner">
+                            <button type="button" onclick="changeRacerCount(-1)" class="w-11 h-11 flex items-center justify-center bg-gray-800 hover:bg-red-600 text-white font-bold transition cursor-pointer" title="Giảm">
+                                <i class="fa-solid fa-minus"></i>
+                            </button>
+                            <input type="number" id="racerCountInput" value="5" min="2" max="64" oninput="handleCountInputChange()" class="w-20 h-11 text-center bg-transparent text-white font-racing text-xl font-bold focus:outline-none">
+                            <button type="button" onclick="changeRacerCount(1)" class="w-11 h-11 flex items-center justify-center bg-gray-800 hover:bg-red-600 text-white font-bold transition cursor-pointer" title="Tăng">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bước 2: Danh sách nhập tên các tay đua -->
+                    <div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <span class="text-sm font-bold text-gray-300 uppercase tracking-wider">
+                                Danh sách tên tay đua:
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="shuffleInputs()" class="text-xs px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-sky-400 border border-gray-700 font-semibold transition cursor-pointer">
+                                    <i class="fa-solid fa-shuffle mr-1"></i>Xáo trộn ngẫu nhiên
+                                </button>
+                                <button type="button" onclick="clearAllNames()" class="text-xs px-3 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-400 border border-gray-700 font-semibold transition cursor-pointer">
+                                    <i class="fa-solid fa-eraser mr-1"></i>Xóa trắng
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Lưới ô nhập tên tay đua -->
+                        <div id="racerInputsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1">
+                            <!-- Các ô input sinh tự động bằng JS -->
+                        </div>
+                    </div>
+
+                    <!-- Tùy chọn bốc thăm ngẫu nhiên khi chia bảng -->
+                    <div class="bg-gray-900/60 p-3.5 rounded-xl border border-gray-800">
+                        <label for="randomizeDraw" class="flex items-center gap-3 cursor-pointer select-none">
+                            <input type="checkbox" id="randomizeDraw" checked class="w-5 h-5 accent-red-600 rounded cursor-pointer">
+                            <span class="text-sm font-semibold text-gray-200">Tự động bốc thăm ngẫu nhiên vị trí chia bảng</span>
+                        </label>
+                    </div>
+
+                    <!-- Nút Bắt Đầu Chia Bảng -->
+                    <button type="button" onclick="startTournament()" class="w-full py-4 rounded-xl bg-gradient-to-r from-red-600 via-red-500 to-orange-600 hover:from-red-500 hover:to-orange-500 text-white font-racing text-lg sm:text-xl font-black tracking-wider uppercase shadow-[0_0_25px_rgba(239,68,68,0.45)] hover:shadow-[0_0_35px_rgba(239,68,68,0.75)] transition transform active:scale-[0.99] cursor-pointer flex items-center justify-center gap-3">
+                        <i class="fa-solid fa-flag-checkered text-xl"></i>
+                        <span>BẮT ĐẦU CHIA BẢNG</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             MÀN HÌNH SƠ ĐỒ NHÁNH ĐẤU (KIỂU HÌNH 2: CÂY LIỀN MẠCH + CÚP VÀNG)
+             ========================================================= -->
+        <section id="bracketSection" class="hidden space-y-4">
+            <!-- Thanh thông tin gọn gàng phía trên -->
+            <div class="bg-[#141923] border border-gray-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+                <div class="flex items-center gap-4 text-xs sm:text-sm">
+                    <span class="font-bold text-white"><i class="fa-solid fa-motorcycle text-red-500 mr-1.5"></i>Tổng số: <strong id="statTotalRacers" class="text-amber-400">0</strong> xe</span>
+                    <span class="text-gray-600">|</span>
+                    <span class="font-bold text-white"><i class="fa-solid fa-flag-checkered text-emerald-400 mr-1.5"></i>Tiến độ: <strong id="statProgress" class="text-emerald-400">0/0</strong> trận</span>
+                </div>
+                <div class="text-xs text-gray-300 flex items-center gap-2">
+                    <i class="fa-solid fa-hand-pointer text-red-500"></i>
+                    <span>Bấm trực tiếp vào <strong>tên tay đua thắng</strong> để vào vòng trong</span>
+                </div>
+            </div>
+
+            <!-- Khung Sơ Đồ Cây Thi Đấu -->
+            <div class="bg-[#0e131c] border border-gray-800 rounded-2xl shadow-2xl overflow-hidden relative">
+                <div id="bracketScrollArea" class="bracket-scroll overflow-x-auto w-full">
+                    <div id="bracketStage" class="bracket-stage">
+                        <!-- Lớp SVG vẽ đường nối vuông góc dính chặt các nhánh -->
+                        <svg id="bracketSvgOverlay"></svg>
+
+                        <!-- Hàng tiêu đề các vòng -->
+                        <div id="bracketHeadersRow" class="bracket-headers-row"></div>
+
+                        <!-- Các cột nhánh đấu -->
+                        <div id="bracketColumnsRow" class="bracket-columns-row"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         MODAL CHÚC MỪNG NHÀ VÔ ĐỊCH
+         ========================================================= -->
+    <div id="championModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+        <div class="relative max-w-md w-full bg-gradient-to-b from-gray-900 via-[#161b24] to-gray-950 border-2 border-amber-400 rounded-3xl shadow-[0_0_60px_rgba(245,158,11,0.5)] overflow-hidden text-center p-6 sm:p-8">
+            <div class="checkered-bar absolute top-0 left-0 right-0"></div>
+
+            <button onclick="closeChampionModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-gray-800 hover:bg-gray-700 text-gray-300 flex items-center justify-center transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <!-- Cúp Vàng Vô Địch SVG lớn -->
+            <div class="mt-2 mb-3 flex justify-center cup-float">
+                <svg class="w-28 h-28 drop-shadow-[0_0_20px_rgba(251,191,36,0.75)]" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="goldGradModal" x1="20" y1="10" x2="100" y2="110" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#FEF08A"/>
+                            <stop offset="35%" stop-color="#F59E0B"/>
+                            <stop offset="70%" stop-color="#D97706"/>
+                            <stop offset="100%" stop-color="#FDE047"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M35 28H20C16 28 14 32 15 37C17 48 25 56 37 58" stroke="url(#goldGradModal)" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M85 28H100C104 28 106 32 105 37C103 48 95 56 83 58" stroke="url(#goldGradModal)" stroke-width="6" stroke-linecap="round"/>
+                    <path d="M32 18H88L82 54C80 68 70 76 60 76C50 76 40 68 38 54L32 18Z" fill="url(#goldGradModal)"/>
+                    <rect x="54" y="75" width="12" height="18" fill="url(#goldGradModal)"/>
+                    <path d="M40 93H80L85 104H35L40 93Z" fill="url(#goldGradModal)"/>
+                    <rect x="30" y="104" width="60" height="8" rx="3" fill="#92400E"/>
+                    <polygon points="60,31 63,40 72,40 65,45 68,54 60,48 52,54 55,45 48,40 57,40" fill="#FFFBEB" opacity="0.9"/>
+                </svg>
+            </div>
+
+            <div class="inline-block px-3 py-1 rounded-full bg-red-600/20 border border-red-500/50 text-red-400 text-xs font-bold uppercase tracking-widest mb-1">
+                <i class="fa-solid fa-fire mr-1"></i> KING OF DRAG 201M
+            </div>
+
+            <h2 class="text-lg font-bold text-gray-300 uppercase tracking-wider">NHÀ VÔ ĐỊCH</h2>
+
+            <div class="my-4 py-4 px-3 rounded-2xl bg-gradient-to-r from-amber-500/15 via-amber-400/25 to-amber-500/15 border border-amber-400/60">
+                <p id="modalChampionName" class="font-racing text-2xl sm:text-3xl font-black text-amber-400 tracking-wider break-words drop-shadow-[0_2px_10px_rgba(245,158,11,0.6)]">
+                    ---
+                </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2.5 justify-center mt-5">
+                <button onclick="fireChampionFireworks()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-950 font-bold text-sm flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+                    <i class="fa-solid fa-burst"></i>
+                    <span>Pháo Hoa</span>
+                </button>
+                <button onclick="closeChampionModal()" class="px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-white font-semibold text-sm border border-gray-700 transition cursor-pointer">
+                    Xem Sơ Đồ
+                </button>
+                <button onclick="confirmNewTournament()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm transition cursor-pointer">
+                    Giải Mới
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL XÁC NHẬN HÀNH ĐỘNG
+         ========================================================= -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+        <div class="max-w-md w-full bg-[#161b24] border border-gray-700 rounded-2xl p-6 shadow-2xl">
+            <div class="flex items-center gap-3 text-amber-400 mb-3">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 id="confirmTitle" class="text-lg font-bold text-white">Xác nhận</h3>
+            </div>
+            <p id="confirmMessage" class="text-sm text-gray-300 mb-6 leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-semibold transition cursor-pointer">
+                    Hủy
+                </button>
+                <button id="confirmActionBtn" class="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-bold transition cursor-pointer">
+                    Đồng ý
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT LOGIC
+         ========================================================= -->
+    <script>
+        const STORAGE_KEY = 'drag_201m_bracket_v2';
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        let tournamentState = {
+            status: 'setup', // 'setup' | 'racing'
+            racerNames: [],
+            rounds: [],
+            totalRacers: 0,
+            bracketSize: 0,
+            champion: null
+        };
+
+        // --- 1. ÂM THANH ĐỘNG CƠ ---
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundIcon');
+            const text = document.getElementById('soundText');
+            if (soundEnabled) {
+                icon.className = 'fa-solid fa-volume-high text-amber-400';
+                text.textContent = 'Âm thanh: BẬT';
+                playRevSound();
+            } else {
+                icon.className = 'fa-solid fa-volume-xmark text-gray-500';
+                text.textContent = 'Âm thanh: TẮT';
+            }
+        }
+
+        function playRevSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(95, now);
+                osc.frequency.exponentialRampToValueAtTime(280, now + 0.11);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.25);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.26);
+            } catch (e) {}
+        }
+
+        function playChampionSound() {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const notes = [261.63, 329.63, 392.00, 523.25];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.12 + 0.45);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.46);
+                });
+            } catch (e) {}
+        }
+
+        // --- 2. MÀN HÌNH NHẬP TÊN TAY ĐUA ---
+        function changeRacerCount(delta) {
+            const input = document.getElementById('racerCountInput');
+            let val = parseInt(input.value) || 2;
+            val = Math.min(64, Math.max(2, val + delta));
+            input.value = val;
+            renderRacerInputs(val);
+        }
+
+        function handleCountInputChange() {
+            const input = document.getElementById('racerCountInput');
+            let count = parseInt(input.value);
+            if (isNaN(count)) return;
+            if (count < 2) count = 2;
+            if (count > 64) count = 64;
+            renderRacerInputs(count);
+        }
+
+        function renderRacerInputs(count) {
+            const grid = document.getElementById('racerInputsGrid');
+            const existingInputs = grid.querySelectorAll('input');
+            const currentValues = Array.from(existingInputs).map(inp => inp.value);
+
+            grid.innerHTML = '';
+            for (let i = 0; i < count; i++) {
+                const val = currentValues[i] !== undefined ? currentValues[i] : '';
+                const div = document.createElement('div');
+                div.className = 'flex items-center bg-gray-950 border border-gray-800 focus-within:border-red-500 rounded-xl overflow-hidden transition';
+                div.innerHTML = `
+                    <span class="w-10 h-11 flex items-center justify-center bg-gray-900 text-gray-400 font-racing text-xs font-bold border-r border-gray-800 select-none">
+                        #${String(i + 1).padStart(2, '0')}
+                    </span>
+                    <input type="text" 
+                        placeholder="Tên tay đua ${i + 1}..." 
+                        value="${escapeHtml(val)}"
+                        class="racer-name-input w-full h-11 px-3 bg-transparent text-sm text-white placeholder-gray-600 focus:outline-none">
+                `;
+                grid.appendChild(div);
+            }
+        }
+
+        function shuffleInputs() {
+            const inputs = Array.from(document.querySelectorAll('.racer-name-input'));
+            const values = inputs.map(i => i.value);
+            for (let i = values.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [values[i], values[j]] = [values[j], values[i]];
+            }
+            inputs.forEach((inp, idx) => inp.value = values[idx]);
+            showToast('Đã xáo trộn thứ tự danh sách!', 'info');
+        }
+
+        function clearAllNames() {
+            document.querySelectorAll('.racer-name-input').forEach(inp => inp.value = '');
+            showToast('Đã xóa trắng các ô nhập tên.', 'info');
+        }
+
+        // --- 3. THUẬT TOÁN CHIA BẢNG GỌN GÀNG (KHÔNG TẠO THẺ BYE RƯỜM RÀ) ---
+        function startTournament() {
+            const inputEl = document.getElementById('racerCountInput');
+            let count = parseInt(inputEl.value);
+            if (isNaN(count) || count < 2) count = 2;
+            if (count > 64) count = 64;
+            inputEl.value = count;
+
+            const inputs = Array.from(document.querySelectorAll('.racer-name-input'));
+            let names = [];
+            for (let i = 0; i < count; i++) {
+                const rawVal = inputs[i] ? inputs[i].value.trim() : '';
+                names.push(rawVal ? rawVal : `Tay Đua #${i + 1}`);
+            }
+
+            if (document.getElementById('randomizeDraw').checked) {
+                for (let i = names.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [names[i], names[j]] = [names[j], names[i]];
+                }
+            }
+
+            buildCleanBracket(names);
+            playRevSound();
+            showToast('Đã chia bảng thành công!', 'success');
+        }
+
+        /**
+         * Nguyên lý chia nhánh tinh gọn (giống sơ đồ cây thể thao chuẩn):
+         * - Với N tay đua: tìm bracketSize = 2^k >= N (ví dụ N=5 -> bracketSize = 8).
+         * - Số suất vào thẳng Vòng 2 (seed/bye) = bracketSize - N (ví dụ 8 - 5 = 3 xe).
+         * - Số cặp đấu thực sự ở Vòng 1 = (N - byes) / 2 (ví dụ (5 - 3)/2 = 1 cặp đấu ở nhánh trên cùng).
+         * - Các nhánh còn lại ở Vòng 1 không có trận đấu thì KHÔNG vẽ thẻ "Miễn đấu / BYE" thừa thãi;
+         *   thay vào đó, 3 tay đua được đặc cách nằm sẵn luôn trong các ô của Vòng 2!
+         */
+        function buildCleanBracket(names) {
+            const N = names.length;
+            const bracketSize = Math.pow(2, Math.ceil(Math.log2(N)));
+            const totalRounds = Math.log2(bracketSize);
+            const byes = bracketSize - N;
+            const round1SlotCount = bracketSize / 2;
+            const realRound1Matches = (N - byes) / 2;
+
+            // Khởi tạo mảng các vòng đấu
+            const rounds = [];
+            for (let r = 0; r < totalRounds; r++) {
+                const matchesInRound = bracketSize / Math.pow(2, r + 1);
+                const roundArr = [];
+                for (let m = 0; m < matchesInRound; m++) {
+                    roundArr.push({
+                        id: `r${r}_m${m}`,
+                        roundIndex: r,
+                        matchIndex: m,
+                        p1: null,
+                        p2: null,
+                        winner: null,
+                        isEmptySlot: false // Đánh dấu vị trí trống ở Vòng 1 nếu tay đua được xếp thẳng Vòng 2
+                    });
+                }
+                rounds.push(roundArr);
+            }
+
+            // Phân bổ người chơi vào Vòng 1 (các cặp đấu thực sự) và Vòng 2 (các suất vào thẳng)
+            let nameIdx = 0;
+            for (let m = 0; m < round1SlotCount; m++) {
+                if (m < realRound1Matches) {
+                    // Cặp đấu thực sự ở Vòng 1
+                    rounds[0][m].p1 = names[nameIdx++];
+                    rounds[0][m].p2 = names[nameIdx++];
+                } else {
+                    // Nhánh này không đấu ở Vòng 1 -> tay đua vào thẳng Vòng 2
+                    rounds[0][m].isEmptySlot = true;
+                    if (totalRounds > 1) {
+                        const nextMatchIdx = Math.floor(m / 2);
+                        const isFirstSlot = (m % 2 === 0);
+                        const seededRacer = names[nameIdx++];
+                        if (isFirstSlot) {
+                            rounds[1][nextMatchIdx].p1 = seededRacer;
+                        } else {
+                            rounds[1][nextMatchIdx].p2 = seededRacer;
+                        }
+                    }
+                }
+            }
+
+            tournamentState = {
+                status: 'racing',
+                racerNames: names,
+                rounds: rounds,
+                totalRacers: N,
+                bracketSize: bracketSize,
+                champion: null
+            };
+
+            saveState();
+            switchToBracketView();
+        }
+
+        // --- 4. XỬ LÝ CHỌN NGƯỜI THẮNG & ĐẨY VÀO VÒNG TRONG ---
+        function selectMatchWinner(roundIdx, matchIdx, slotNum) {
+            const match = tournamentState.rounds[roundIdx][matchIdx];
+            if (match.isEmptySlot) return;
+
+            const chosenRacer = slotNum === 1 ? match.p1 : match.p2;
+            if (!match.p1 || !match.p2 || !chosenRacer) {
+                showToast('Chưa đủ 2 tay đua ở cặp đấu này!', 'warning');
+                return;
+            }
+
+            if (match.winner === chosenRacer) return;
+
+            const oldWinner = match.winner;
+            match.winner = chosenRacer;
+            playRevSound();
+
+            const isFinal = (roundIdx === tournamentState.rounds.length - 1);
+            if (isFinal) {
+                tournamentState.champion = chosenRacer;
+                saveState();
+                renderBracket();
+                triggerChampionCelebration(chosenRacer);
+            } else {
+                propagateWinnerForward(roundIdx, matchIdx, chosenRacer, oldWinner);
+                if (tournamentState.champion) {
+                    const finalMatch = tournamentState.rounds[tournamentState.rounds.length - 1][0];
+                    tournamentState.champion = finalMatch.winner || null;
+                }
+                saveState();
+                renderBracket();
+            }
+        }
+
+        function propagateWinnerForward(roundIdx, matchIdx, newWinner, oldWinner) {
+            const nextRoundIdx = roundIdx + 1;
+            if (nextRoundIdx >= tournamentState.rounds.length) return;
+
+            const nextMatchIdx = Math.floor(matchIdx / 2);
+            const isFirstSlot = (matchIdx % 2 === 0);
+            const nextMatch = tournamentState.rounds[nextRoundIdx][nextMatchIdx];
+
+            if (isFirstSlot) {
+                nextMatch.p1 = newWinner;
+            } else {
+                nextMatch.p2 = newWinner;
+            }
+
+            if (nextMatch.winner) {
+                const invalidated = nextMatch.winner;
+                nextMatch.winner = null;
+                clearDownstreamWinner(nextRoundIdx, nextMatchIdx, invalidated);
+            }
+        }
+
+        function clearDownstreamWinner(roundIdx, matchIdx, targetName) {
+            const nextRoundIdx = roundIdx + 1;
+            if (nextRoundIdx >= tournamentState.rounds.length) return;
+
+            const nextMatchIdx = Math.floor(matchIdx / 2);
+            const isFirstSlot = (matchIdx % 2 === 0);
+            const nextMatch = tournamentState.rounds[nextRoundIdx][nextMatchIdx];
+
+            if (isFirstSlot && nextMatch.p1 === targetName) nextMatch.p1 = null;
+            else if (!isFirstSlot && nextMatch.p2 === targetName) nextMatch.p2 = null;
+
+            if (nextMatch.winner === targetName) {
+                nextMatch.winner = null;
+                clearDownstreamWinner(nextRoundIdx, nextMatchIdx, targetName);
+            }
+        }
+
+        // --- 5. RENDER CÂY SƠ ĐỒ NHÁNH ĐẤU & CÚP VÀNG TRÊN CHUNG KẾT ---
+        function getRoundTitle(roundIdx, totalRounds) {
+            const fromEnd = totalRounds - 1 - roundIdx;
+            if (fromEnd === 0) return 'CHUNG KẾT';
+            if (fromEnd === 1) return 'BÁN KẾT';
+            if (fromEnd === 2) return 'TỨ KẾT';
+            return `VÒNG ${roundIdx + 1}`;
+        }
+
+        function renderBracket() {
+            const headersRow = document.getElementById('bracketHeadersRow');
+            const columnsRow = document.getElementById('bracketColumnsRow');
+            headersRow.innerHTML = '';
+            columnsRow.innerHTML = '';
+
+            const rounds = tournamentState.rounds;
+            const totalRounds = rounds.length;
+
+            // Tính tiến độ các trận đấu thật
+            let totalMatches = 0;
+            let completedMatches = 0;
+            rounds.forEach(r => r.forEach(m => {
+                if (!m.isEmptySlot) {
+                    totalMatches++;
+                    if (m.winner) completedMatches++;
+                }
+            }));
+
+            document.getElementById('statTotalRacers').textContent = tournamentState.totalRacers;
+            document.getElementById('statProgress').textContent = `${completedMatches}/${totalMatches}`;
+
+            // Render từng cột vòng đấu
+            rounds.forEach((roundMatches, rIdx) => {
+                const isFinalRound = (rIdx === totalRounds - 1);
+
+                // 1. Tiêu đề cột
+                const headerBox = document.createElement('div');
+                headerBox.className = `round-header-box text-center py-2 px-3 rounded-lg font-racing text-xs sm:text-sm font-bold tracking-wider uppercase border ${
+                    isFinalRound
+                    ? 'bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-500/20 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
+                    : 'bg-[#161c28] border-gray-700/80 text-gray-200'
+                }`;
+                headerBox.textContent = getRoundTitle(rIdx, totalRounds);
+                headersRow.appendChild(headerBox);
+
+                // 2. Cột chứa các cặp đấu
+                const colDiv = document.createElement('div');
+                colDiv.className = 'bracket-col';
+
+                roundMatches.forEach((match, mIdx) => {
+                    const slotContainer = document.createElement('div');
+                    slotContainer.className = 'match-slot-container';
+
+                    // Nếu là ô trống do tay đua nhánh đó đã vào thẳng Vòng 2 -> giữ khoảng trống để cân đối cây sơ đồ
+                    if (match.isEmptySlot) {
+                        const spacer = document.createElement('div');
+                        spacer.className = 'h-[77px] w-[220px]';
+                        slotContainer.appendChild(spacer);
+                        colDiv.appendChild(slotContainer);
+                        return;
+                    }
+
+                    // Nếu là cột CHUNG KẾT: Đặt Cúp Vàng Vô Địch lớn ngay phía trên thẻ trận Chung Kết (giống Hình 2)
+                    if (isFinalRound) {
+                        const trophyWrapper = document.createElement('div');
+                        trophyWrapper.className = 'flex flex-col items-center mb-3 select-none';
+                        trophyWrapper.innerHTML = `
+                            <div class="relative cup-float cursor-pointer" onclick="${tournamentState.champion ? 'openChampionModal()' : ''}" title="Cúp Vô Địch Drag 201m">
+                                <svg class="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-[0_6px_18px_rgba(245,158,11,0.55)]" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <defs>
+                                        <linearGradient id="trophyGold" x1="25" y1="12" x2="95" y2="108" gradientUnits="userSpaceOnUse">
+                                            <stop offset="0%" stop-color="#FEF9C3"/>
+                                            <stop offset="30%" stop-color="#FACC15"/>
+                                            <stop offset="65%" stop-color="#D97706"/>
+                                            <stop offset="100%" stop-color="#FDE047"/>
+                                        </linearGradient>
+                                    </defs>
+                                    <path d="M35 28H20C16 28 14 32 15 37C17 48 25 56 37 58" stroke="url(#trophyGold)" stroke-width="6" stroke-linecap="round"/>
+                                    <path d="M85 28H100C104 28 106 32 105 37C103 48 95 56 83 58" stroke="url(#trophyGold)" stroke-width="6" stroke-linecap="round"/>
+                                    <path d="M32 18H88L82 54C80 68 70 76 60 76C50 76 40 68 38 54L32 18Z" fill="url(#trophyGold)"/>
+                                    <rect x="54" y="75" width="12" height="18" fill="url(#trophyGold)"/>
+                                    <path d="M40 93H80L85 104H35L40 93Z" fill="url(#trophyGold)"/>
+                                    <rect x="30" y="104" width="60" height="8" rx="3" fill="#78350F"/>
+                                    <polygon points="60,31 63,40 72,40 65,45 68,54 60,48 52,54 55,45 48,40 57,40" fill="#FFFBEB" opacity="0.95"/>
+                                </svg>
+                            </div>
+                            ${tournamentState.champion ? `
+                                <div onclick="openChampionModal()" class="mt-1 px-3 py-1 rounded-full bg-amber-500 text-gray-950 font-racing text-xs font-black tracking-wide shadow-lg cursor-pointer hover:bg-amber-400 transition">
+                                    <i class="fa-solid fa-crown mr-1"></i>${escapeHtml(tournamentState.champion)}
+                                </div>
+                            ` : `
+                                <span class="text-[11px] font-racing font-bold text-amber-400/90 tracking-widest uppercase">CUP VÔ ĐỊCH</span>
+                            `}
+                        `;
+                        slotContainer.appendChild(trophyWrapper);
+                    }
+
+                    // Thẻ cặp đấu tinh gọn 2 dòng
+                    const isReady = match.p1 && match.p2 && !match.winner;
+                    const card = document.createElement('div');
+                    card.id = `card_${match.id}`;
+                    card.className = `compact-match-card ${isFinalRound ? 'final-match-card' : (isReady ? 'ready-to-race' : '')}`;
+
+                    card.innerHTML = `
+                        ${renderCompactRacerRow(match, 1)}
+                        <div class="h-[1px] bg-gray-700/80"></div>
+                        ${renderCompactRacerRow(match, 2)}
+                    `;
+
+                    slotContainer.appendChild(card);
+                    colDiv.appendChild(slotContainer);
+                });
+
+                columnsRow.appendChild(colDiv);
+            });
+
+            // Sau khi DOM đã render xong, tính toán tọa độ chính xác để vẽ các đường nối SVG dính chặt giữa các nhánh
+            requestAnimationFrame(() => drawSvgConnectors());
+        }
+
+        function renderCompactRacerRow(match, slotNum) {
+            const name = slotNum === 1 ? match.p1 : match.p2;
+            const canPick = Boolean(match.p1 && match.p2);
+            const isWinner = name && match.winner === name;
+            const isLoser = name && match.winner && match.winner !== name;
+
+            let rowClasses = 'racer-row ';
+            if (canPick) rowClasses += 'can-pick ';
+            if (isWinner) rowClasses += 'is-winner ';
+            if (isLoser) rowClasses += 'is-loser ';
+
+            const clickAttr = canPick ? `onclick="selectMatchWinner(${match.roundIndex}, ${match.matchIndex}, ${slotNum})"` : '';
+
+            if (!name) {
+                return `
+                    <div class="racer-row text-gray-500">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-5 h-5 rounded bg-gray-800 text-gray-500 flex items-center justify-center text-[10px] font-bold">?</span>
+                            <span class="truncate text-xs italic">Chờ đối thủ</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const laneBadge = slotNum === 1
+                ? `<span class="w-5 h-5 shrink-0 rounded bg-red-600/25 border border-red-500/50 text-red-400 flex items-center justify-center font-racing text-[10px] font-bold">1</span>`
+                : `<span class="w-5 h-5 shrink-0 rounded bg-sky-600/25 border border-sky-500/50 text-sky-400 flex items-center justify-center font-racing text-[10px] font-bold">2</span>`;
+
+            const winIcon = isWinner ? `<i class="fa-solid fa-trophy text-amber-400 text-xs shrink-0"></i>` : '';
+
+            return `
+                <div ${clickAttr} class="${rowClasses}" title="${canPick ? 'Bấm chọn ' + escapeHtml(name) + ' thắng' : escapeHtml(name)}">
+                    <div class="flex items-center gap-2 min-w-0">
+                        ${laneBadge}
+                        <span class="truncate ${isWinner ? 'text-white' : 'text-gray-200'}">${escapeHtml(name)}</span>
+                    </div>
+                    ${winIcon}
+                </div>
+            `;
+        }
+
+        /**
+         * Vẽ đường nối gấp khúc vuông góc bằng SVG nối chính xác từ tâm mép phải của thẻ trận vòng trước
+         * đến tâm mép trái của thẻ trận vòng sau (dính khít 100%, không bao giờ lệch).
+         */
+        function drawSvgConnectors() {
+            const stage = document.getElementById('bracketStage');
+            const svg = document.getElementById('bracketSvgOverlay');
+            if (!stage || !svg) return;
+
+            const stageRect = stage.getBoundingClientRect();
+            svg.setAttribute('width', stage.scrollWidth);
+            svg.setAttribute('height', stage.scrollHeight);
+            svg.innerHTML = '';
+
+            const rounds = tournamentState.rounds;
+            for (let r = 0; r < rounds.length - 1; r++) {
+                const currentRound = rounds[r];
+                for (let m = 0; m < currentRound.length; m++) {
+                    const match = currentRound[m];
+                    // Bỏ qua nếu ô đó là khoảng trống (do tay đua nhánh này đã vào thẳng vòng sau)
+                    if (match.isEmptySlot) continue;
+
+                    const nextMatchIdx = Math.floor(m / 2);
+                    const nextMatch = rounds[r + 1][nextMatchIdx];
+                    if (!nextMatch || nextMatch.isEmptySlot) continue;
+
+                    const sourceCard = document.getElementById(`card_${match.id}`);
+                    const targetCard = document.getElementById(`card_${nextMatch.id}`);
+                    if (!sourceCard || !targetCard) continue;
+
+                    const sRect = sourceCard.getBoundingClientRect();
+                    const tRect = targetCard.getBoundingClientRect();
+
+                    // Điểm xuất phát: chính giữa cạnh phải của thẻ vòng trước
+                    const x1 = sRect.right - stageRect.left;
+                    const y1 = (sRect.top + sRect.height / 2) - stageRect.top;
+
+                    // Điểm đích: chính giữa cạnh trái của thẻ vòng sau
+                    const x2 = tRect.left - stageRect.left;
+                    const y2 = (tRect.top + tRect.height / 2) - stageRect.top;
+
+                    // Điểm gập vuông góc ở chính giữa khoảng cách ngang
+                    const midX = x1 + (x2 - x1) / 2;
+
+                    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                    const d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+                    path.setAttribute('d', d);
+                    path.setAttribute('class', `connector-line ${match.winner ? 'active-path' : ''}`);
+                    svg.appendChild(path);
+                }
+            }
+        }
+
+        // Vẽ lại đường nối SVG khi thay đổi kích thước cửa sổ
+        window.addEventListener('resize', () => {
+            if (tournamentState.status === 'racing') {
+                drawSvgConnectors();
+            }
+        });
+
+        // --- 6. HIỆU ỨNG VÔ ĐỊCH & PHÁO HOA ---
+        function triggerChampionCelebration(championName) {
+            document.getElementById('modalChampionName').textContent = championName;
+            openChampionModal();
+            playChampionSound();
+            fireChampionFireworks();
+        }
+
+        function openChampionModal() {
+            if (!tournamentState.champion) return;
+            document.getElementById('modalChampionName').textContent = tournamentState.champion;
+            document.getElementById('championModal').classList.remove('hidden');
+        }
+
+        function closeChampionModal() {
+            document.getElementById('championModal').classList.add('hidden');
+        }
+
+        function fireChampionFireworks() {
+            if (typeof confetti !== 'function') return;
+            const end = Date.now() + 2800;
+            const colors = ['#ef4444', '#f59e0b', '#10b981', '#ffffff'];
+
+            (function frame() {
+                confetti({ particleCount: 5, angle: 60, spread: 65, origin: { x: 0, y: 0.7 }, colors });
+                confetti({ particleCount: 5, angle: 120, spread: 65, origin: { x: 1, y: 0.7 }, colors });
+                if (Date.now() < end) requestAnimationFrame(frame);
+            }());
+        }
+
+        // --- 7. CHUYỂN MÀN HÌNH & XÁC NHẬN ---
+        function switchToBracketView() {
+            document.getElementById('setupSection').classList.add('hidden');
+            document.getElementById('bracketSection').classList.remove('hidden');
+            document.getElementById('btnBackToSetup').classList.remove('hidden');
+            renderBracket();
+        }
+
+        function switchToSetupView() {
+            document.getElementById('bracketSection').classList.add('hidden');
+            document.getElementById('setupSection').classList.remove('hidden');
+            document.getElementById('btnBackToSetup').classList.add('hidden');
+            closeChampionModal();
+        }
+
+        function confirmResetToSetup() {
+            openConfirmModal(
+                'Quay lại chỉnh sửa danh sách?',
+                'Kết quả các lượt đua hiện tại sẽ được đặt lại để bạn chỉnh sửa tên hoặc chia bảng lại.',
+                () => {
+                    tournamentState.status = 'setup';
+                    saveState();
+                    const count = tournamentState.racerNames.length || 5;
+                    document.getElementById('racerCountInput').value = count;
+                    renderRacerInputs(count);
+                    const inputs = document.querySelectorAll('.racer-name-input');
+                    tournamentState.racerNames.forEach((name, idx) => {
+                        if (inputs[idx]) inputs[idx].value = name;
+                    });
+                    switchToSetupView();
+                }
+            );
+        }
+
+        function confirmNewTournament() {
+            if (tournamentState.status === 'setup') {
+                clearAllNames();
+                return;
+            }
+            openConfirmModal(
+                'Tạo giải đấu Drag 201m mới?',
+                'Toàn bộ sơ đồ hiện tại sẽ được xóa để bắt đầu giải mới.',
+                () => {
+                    localStorage.removeItem(STORAGE_KEY);
+                    tournamentState = {
+                        status: 'setup',
+                        racerNames: [],
+                        rounds: [],
+                        totalRacers: 0,
+                        bracketSize: 0,
+                        champion: null
+                    };
+                    document.getElementById('racerCountInput').value = 5;
+                    renderRacerInputs(5);
+                    clearAllNames();
+                    switchToSetupView();
+                    showToast('Đã sẵn sàng cho giải đấu mới!', 'info');
+                }
+            );
+        }
+
+        let pendingConfirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        document.getElementById('confirmActionBtn').addEventListener('click', () => {
+            if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+            closeConfirmModal();
+        });
+
+        // --- 8. LƯU TRỮ & THÔNG BÁO ---
+        function saveState() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tournamentState)); } catch (e) {}
+        }
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return false;
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.status === 'racing' && Array.isArray(parsed.rounds) && parsed.rounds.length > 0) {
+                    tournamentState = parsed;
+                    return true;
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            let borderClass = 'border-gray-700';
+            let iconHtml = '<i class="fa-solid fa-circle-info text-sky-400"></i>';
+            if (type === 'success') {
+                borderClass = 'border-emerald-500';
+                iconHtml = '<i class="fa-solid fa-circle-check text-emerald-400"></i>';
+            } else if (type === 'warning') {
+                borderClass = 'border-amber-500';
+                iconHtml = '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i>';
+            }
+            toast.className = `bg-gray-900/95 border-l-4 ${borderClass} text-white text-xs sm:text-sm px-4 py-3 rounded-lg shadow-2xl flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `${iconHtml}<span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        // --- 9. KHỞI TẠO ---
+        window.addEventListener('DOMContentLoaded', () => {
+            if (loadState()) {
+                switchToBracketView();
+            } else {
+                renderRacerInputs(5);
+            }
+        });
+    </script>
+</body>
+</html>
